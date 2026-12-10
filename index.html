@@ -1030,9 +1030,9 @@ function admMain(tab){
   const head=ah('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:8px');
   head.append(ah('h2','margin:0;color:#ffd23f;font-size:18px','관리자 모드'),abtn('닫기',A_G,admClose));
   const tabs=ah('div','margin-bottom:10px');
-  tabs.append(abtn('랭킹 관리',tab==='rank'?A_B:A_G,()=>admMain('rank')),abtn('프롤로그 대사',tab==='pro'?A_B:A_G,()=>admMain('pro')),abtn('라운드 첫 손님 대사',tab==='intro'?A_B:A_G,()=>admMain('intro')),abtn('보너스 페이지 편집',tab==='chance'?A_B:A_G,()=>admMain('chance')),abtn('영수증 발급수',tab==='rcp'?A_B:A_G,()=>admMain('rcp')),abtn('쿠폰 발급',tab==='cpn'?A_B:A_G,()=>admMain('cpn')),abtn('등급 기준',tab==='tier'?A_B:A_G,()=>admMain('tier')));
+  tabs.append(abtn('랭킹 관리',tab==='rank'?A_B:A_G,()=>admMain('rank')),abtn('프롤로그 대사',tab==='pro'?A_B:A_G,()=>admMain('pro')),abtn('라운드 첫 손님 대사',tab==='intro'?A_B:A_G,()=>admMain('intro')),abtn('보너스 페이지 편집',tab==='chance'?A_B:A_G,()=>admMain('chance')),abtn('영수증 발급수',tab==='rcp'?A_B:A_G,()=>admMain('rcp')),abtn('쿠폰 발급',tab==='cpn'?A_B:A_G,()=>admMain('cpn')),abtn('접속 수',tab==='visit'?A_B:A_G,()=>admMain('visit')),abtn('등급 기준',tab==='tier'?A_B:A_G,()=>admMain('tier')));
   const body=ah('div'); admEl.append(head,tabs,body);
-  if(tab==='tier') admTier(body); else if(tab==='rcp') admRcp(body); else if(tab==='cpn') admCpn(body); else if(tab==='chance') admChance(body); else if(tab==='intro') admIntro(body); else if(tab==='pro') admPro(body); else admRank(body);
+  if(tab==='tier') admTier(body); else if(tab==='rcp') admRcp(body); else if(tab==='cpn') admCpn(body); else if(tab==='visit') admVisit(body); else if(tab==='chance') admChance(body); else if(tab==='intro') admIntro(body); else if(tab==='pro') admPro(body); else admRank(body);
 }
 function admConfirm(msg,yes,label){
   const ov=ah('div','position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px');
@@ -1100,6 +1100,18 @@ function admRcp(body){      // 영수증 누적 발급수 (모든 등급 = 게�
   const run=(fn,okMsg)=>async()=>{ try{ await fn(); show(await admRcpGet('receipt')); say(okMsg); }catch(e){ say('실패: '+((e&&e.message)||e),1); } };
   body.append(box,abtn('새로고침',A_G,load),
     abtn('누적 수 0으로 초기화',A_R,()=>admConfirm('누적 영수증 발급수를 0으로 되돌릴까요?\n이 작업은 되돌릴 수 없어요.',run(()=>admRcpSet('receipt',{seq:0,total:0}),'누적 영수증 발급수를 0으로 되돌렸어요'),'0으로')),st); load();
+}
+function admVisit(body){      // 게임 접속 수 (페이지가 열릴 때마다 +1, 새로고침 포함)
+  const box=ah('div','background:#241a36;border:1px solid #4a3d66;border-radius:10px;padding:14px;margin-bottom:10px');
+  const st=ah('div','min-height:22px;margin:6px 0');
+  const row=ah('div','display:flex;justify-content:space-between;align-items:baseline;margin:6px 0'); row.append(ah('span','color:#cfd6e0','누적 접속 수'),ah('b','font-size:26px;color:#ffd23f')); row.lastChild.id='visTotal';
+  box.append(ah('div','color:#9a9aa6;font-size:12px;margin-bottom:6px','게임 페이지가 열릴 때마다 1씩 늘어요 (새로고침·테스트 접속 포함, 한 사람이 여러 번 열면 그만큼 늘어요)'),row);
+  const say=(m,bad)=>{ st.textContent=m; st.style.color=bad?'#ff7a7a':'#8fe28f'; };
+  const show=(o)=>{ box.querySelector('#visTotal').textContent=o.total.toLocaleString()+'회'; };
+  const load=async()=>{ say('불러오는 중...'); try{ show(await admRcpGet('visit')); say(''); }catch(e){ say('실패: '+((e&&e.message)||e),1); } };
+  const run=(fn,okMsg)=>async()=>{ try{ await fn(); show(await admRcpGet('visit')); say(okMsg); }catch(e){ say('실패: '+((e&&e.message)||e),1); } };
+  body.append(box,abtn('새로고침',A_G,load),
+    abtn('접속 수 0으로 초기화',A_R,()=>admConfirm('누적 접속 수를 0으로 되돌릴까요?\n이 작업은 되돌릴 수 없어요.',run(()=>admRcpSet('visit',{seq:0,total:0}),'누적 접속 수를 0으로 되돌렸어요'),'0으로')),st); load();
 }
 function admCpn(body){      // 쿠폰 발급 번호 + 누적 쿠폰 발급수 (BEERTENDER 이상)
   const box=ah('div','background:#241a36;border:1px solid #4a3d66;border-radius:10px;padding:14px;margin-bottom:10px');
@@ -2233,12 +2245,13 @@ async function tierLoadCfg(){
 }
 /* ===== 가게 전체 카운터 (Firebase에서 겹치지 않게 1씩 증가) =====
    /receipt = 모든 등급 영수증 누적 발급수 (게임 플레이 횟수용)
+   /visit   = 게임 페이지 접속 누적 수 (페이지가 열릴 때마다 +1, {seq,total} 형태 · 관리자 '접속 수' 탭)
    /coupon  = 쿠폰 번호(seq: 마지막 발급 번호, 관리자가 초기화 가능) + 누적 쿠폰 발급수(total) · BEERTENDER 이상만
    두 곳 모두 {seq,total} 형태 */
 const CPN_START=1825;      // 쿠폰 번호 시작값 (서버 카운터 1번 = CRP-1825)
 const cpnFmt=n=>'CRP-'+String(CPN_START-1+n).padStart(4,'0');
 let rcpNo=0, rcpState='', rcpGen=0;      // 쿠폰 번호 상태. rcpState: ''(번호 없음) | 'wait'(발급 중) | 'ok' | 'fail'
-const CNT_LS={receipt:'cp_rcp_local',coupon:'cp_cpn_local'};
+const CNT_LS={receipt:'cp_rcp_local',coupon:'cp_cpn_local',visit:'cp_vis_local'};
 function rcpLocal(node){ node=node||'receipt'; try{ const o=JSON.parse(localStorage.getItem(CNT_LS[node])||'{}'); return {seq:+o.seq||0,total:+o.total||0}; }catch(e){ return {seq:0,total:0}; } }
 async function rcpTake(node){      // 번호 1개 발급 → 번호 반환 (실패 시 throw)
   node=node||'receipt';
@@ -2250,6 +2263,9 @@ async function rcpTake(node){      // 번호 1개 발급 → 번호 반환 (실�
   const g=await rkFetch(rkBase()+'/'+node+'/seq.json'); if(!g.ok) throw new Error('HTTP '+g.status);
   const n=await g.json(); if(typeof n!=='number') throw new Error('BAD');
   return n;
+}
+async function visitCount(){      // 게임 페이지가 열릴 때마다 누적 접속 수 +1 (실패해도 게임엔 영향 없음, 1회 재시도)
+  for(let k=0;k<2;k++){ try{ await rcpTake('visit'); return; }catch(e){ await new Promise(r=>setTimeout(r,1500)); } }
 }
 async function rcpCountPlay(){      // 모든 등급 영수증 1장 = 플레이 1회: 누적 영수증 수 +1 (실패해도 게임엔 영향 없음, 1회 재시도)
   for(let k=0;k<2;k++){ try{ await rcpTake('receipt'); return; }catch(e){ await new Promise(r=>setTimeout(r,800)); } }
@@ -3067,6 +3083,7 @@ function loop(ts){
   update(dt); render(); if(mos.on) applyMosaic(); if(sil.on) applySil();
   requestAnimationFrame(loop);
 }
+visitCount();
 resize();
 if(window.__CP_TEST) window.__CP_TEST({glasses,get customers(){return customers;},get state(){return state;},get lives(){return lives;},get tips(){return tips;},get combo(){return combo;},
   spawn,setRound(r){round=r;},startRush,setCombo(n){combo=n;},get rush(){return rush;},endHold,nextRound,finish,get ST(){return ST;},addSale,setRoundLeft(v){roundLeft=v;},get SP(){return SP;},get hold(){return hold;},get tut(){return tut;},get tutPhase(){return tutPhase;},get roundLeft(){return roundLeft;},setSpawnOff(){spawnT=1e9;},setMult(i,m){glasses[i].mult=m;},get round(){return round;}});
