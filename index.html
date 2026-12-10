@@ -349,6 +349,8 @@ const SHOP={
   en1:'CRAFT', en2:'PEEPEE',                   // 인게임 간판 2줄 / 영수증·공유 문구 (영문 대문자, 도트 폰트)
   tagline:'FOR DAEJEON CRAFT BEER',            // 영수증 부제 (영문 대문자)
   ig:'https://www.instagram.com/craft_peepee/',  // 영수증 인스타 버튼 링크
+  book:'https://map.naver.com/p/entry/place/36314859?lng=127.3743088&lat=36.3505191&placePath=%2Fbooking%3Fentry%3Dplt&entry=plt&searchType=place',   // 영수증 '예약' 버튼 링크
+  map:'https://map.naver.com/p/entry/place/36314859?lng=127.3743088&lat=36.3505191&placePath=%2Fhome%3Ffrom%3Dmap%26fromPanelNum%3D1%26additionalHeight%3D76%26timestamp%3D202612101847%26locale%3Dko%26svcName%3Dmap_pcv5&entry=plt&searchType=place&c=15.00,0,0,0,dh',   // (현재 영수증에는 위치 버튼 없음 · 필요하면 다시 연결)
   dbRoot:'',                                   // 랭킹/설정 Firebase 하위 경로 (가게별로 분리: 예 'shopA'). 빈 값이면 최상위
   pro:['"오늘은 크래프트피피에서 일하는 날!"'],   // 프롤로그 기본 대사 (1~2줄)
   chIntro:['안녕하세요, 크래프트피피 주인장입니다. 기회를 다 소진하셨군요.','크래프트피피는 올해로 12년차, 대전에서 엄선된 크래프트 비어를 선보이고 있습니다.','맥주는 물론 페스츄리 피자도 기가막히니 꼭 드셔보세요!','퀴즈 타임! 맞추면 라이프 +1!'],
@@ -849,17 +851,17 @@ async function shareReceipt(){
   }catch(e){ if(e&&e.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(text); toast('COPIED!'); }catch(e){ saveReceipt(); }
 }
-let igReq=false;
-const IG_URL=SHOP.ig;
-function openIG(){      // 사용자 터치가 끝난 시점에 새 탭으로 열기 (팝업 차단 회피)
-  try{ const a=document.createElement('a'); a.href=IG_URL; a.target='_blank'; a.rel='noopener noreferrer'; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
+let linkReq=null, saveReq=false;
+function openLink(u){      // 사용자 터치가 끝난 시점에 새 탭으로 열기 (팝업 차단 회피)
+  try{ const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener noreferrer'; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
 }
 function uiTap(p){
-  if(cp.on&&rk.mode!=='board'){ if(cp.t>0.45&&hitR(p,cpClose())){ cpDismiss(); return true; } if(!rk.mode) return true; }      // 쿠폰이 가운데 떠 있는 동안엔 뒤 버튼이 눌리지 않게
+  if(cp.on&&rk.mode!=='board'){ if(cp.t>0.5&&hitR(p,cpSaveBtn())){ saveReq=true; btnT=performance.now(); return true; } if(cp.t>0.45&&hitR(p,cpClose())){ cpDismiss(); return true; } if(!rk.mode) return true; }      // 쿠폰이 가운데 떠 있는 동안엔 뒤 버튼이 눌리지 않게
   if(rk.mode) return rkTap(p);
   if(state==='title'&&hitR(p,rkTitleBtn())){ rkOpen('board'); return true; }
   if((state==='over'||state==='clear')&&recBtns&&recBtns.rank&&overT>1.1&&hitR(p,recBtns.rank)){ rkPrompt(true); return true; }
-  if((state==='over'||state==='clear')&&recBtns&&recBtns.ig&&overT>1.1&&hitR(p,recBtns.ig)){ igReq=true; btnT=performance.now(); return true; }
+  if((state==='over'||state==='clear')&&recBtns&&recBtns.book&&overT>1.1&&hitR(p,recBtns.book)){ linkReq=SHOP.book; btnT=performance.now(); return true; }
+  if((state==='over'||state==='clear')&&recBtns&&recBtns.ig&&overT>1.1&&hitR(p,recBtns.ig)){ linkReq=SHOP.ig; btnT=performance.now(); return true; }
   if(state==='play'){
     if(paused){
       const b=pauseBtns();
@@ -1320,7 +1322,8 @@ document.addEventListener('touchstart',e=>{
 },{passive:false});
 document.addEventListener('touchmove',e=>{if(uiT(e)) return; e.preventDefault(); for(const tt of e.changedTouches) petRub(tt.identifier,ptOf(tt.clientX,tt.clientY),false); syncTouches(e);},{passive:false});
 document.addEventListener('touchend',e=>{
-  if(igReq){ igReq=false; openIG(); }
+  if(linkReq){ const u=linkReq; linkReq=null; openLink(u); }
+  if(saveReq){ saveReq=false; cpSave(); }
   if(uiT(e)) return;      // 닉네임 입력창은 브라우저가 직접 처리(키보드 표시)
   if(rk.focusReq){ rk.focusReq=false; try{ rkIn.value=rk.name; rkIn.focus({preventScroll:true}); rkIn.select(); }catch(er){} }
   for(const tt of e.changedTouches) rubLast.delete(tt.identifier);
@@ -1343,7 +1346,8 @@ document.addEventListener('mousedown',e=>{
 });
 document.addEventListener('mousemove',e=>{ if(performance.now()-lastTouch<800||!rubLast.has('m')) return; petRub('m',ptOf(e.clientX,e.clientY),false); });
 document.addEventListener('mouseup',e=>{
-  if(igReq){ igReq=false; openIG(); }
+  if(linkReq){ const u=linkReq; linkReq=null; openLink(u); }
+  if(saveReq){ saveReq=false; cpSave(); }
   if(uiT(e)) return;      // 닉네임 입력창은 브라우저가 직접 처리(키보드 표시)
   if(rk.focusReq){ rk.focusReq=false; try{ rkIn.value=rk.name; rkIn.focus({preventScroll:true}); rkIn.select(); }catch(er){} }
   if(performance.now()-lastTouch<800) return;
@@ -2253,10 +2257,11 @@ async function rcpCountPlay(){      // 모든 등급 영수증 1장 = 플레이 
 /* ===== 쿠폰 (BEERTENDER 이상): 영수증 출력이 끝나고 CP_DELAY초 뒤에 효과음·이펙트와 함께 등장. 쿠폰 번호 = 쿠폰 발급 번호(/coupon) =====
    랭킹등록창(TOP10)이 떠 있으면 화면 아래쪽, 아니면 화면 가운데에 표시. 오른쪽 위 X로 닫음 */
 const CP_IMG=new Image(); CP_IMG.src='data:image/png;base64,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';
-const CP_W=210, CP_H=208, CP_PY=128, CP_DELAY=2.0;
+const CP_W=210, CP_H=208, CP_PY=128, CP_DELAY=1.0;
 const cp={on:false,closed:false,t:0,y:0,dim:0,conf:[]};
 let rcpEnd=0, cpBase=null;
-function cpReset(){ cp.on=false; cp.closed=false; cp.t=0; cp.y=0; cp.dim=0; cp.conf=[]; rcpEnd=0; }
+let cpFile=null, cpFileNo=-1, cpPrep=false, cpMsg='', cpMsgT=0;
+function cpReset(){ cpFile=null; cpFileNo=-1; cpPrep=false; cpMsg=''; cpMsgT=0; cp.on=false; cp.closed=false; cp.t=0; cp.y=0; cp.dim=0; cp.conf=[]; rcpEnd=0; }
 function cpMake(){      // 쿠폰 본체(모양·테두리·도트 음식·문구)를 한 번만 그려 둠
   if(!(CP_IMG.complete&&CP_IMG.naturalWidth)) return false;
   const off=document.createElement('canvas'); off.width=CP_W; off.height=CP_H;
@@ -2295,12 +2300,48 @@ function cpStart(){
   }
 }
 function cpClose(){ return {x:W/2+CP_W/2-21,y:cp.y-CP_H/2+5,w:16,h:16}; }
+function cpSaveBtn(){ return {x:Math.round(W/2)-40,y:Math.round(cp.y+CP_H/2)+8,w:80,h:21}; }
+function cpTexts(cx,top,lb,ok){      // 쿠폰 번호 + 사용 안내 (화면·저장 이미지 공용)
+  const ny=top+CP_PY+36; text(lb,cx+1,ny+1,'#e8c46a',2,'c'); text(lb,cx,ny,ok?'#2a1a10':'#9a7a3a',2,'c');
+  const my=top+CP_PY+57, nt='테이블당 쿠폰 1개'; korText(nt,cx+1,my+1,'#e8c46a',11,'c'); korText(nt,cx,my,'#7a4a10',11,'c');
+}
+function makeCouponCanvas(){      // 저장용 쿠폰 이미지 (쿠폰만, 버튼·X 제외)
+  if(!cpBase&&!cpMake()) return null;
+  const P=8, off=document.createElement('canvas'); off.width=CP_W+P*2; off.height=CP_H+P*2;
+  const saved=ctx; ctx=off.getContext('2d'); ctx.imageSmoothingEnabled=false;
+  try{ R(0,0,off.width,off.height,'#2a1a10'); ctx.drawImage(cpBase,P,P); cpTexts(P+(CP_W>>1),P,cpnFmt(rcpNo),true);
+    { const cx=P+(CP_W>>1), nm=SHOP.en1+' '+SHOP.en2, y=P+58, h=22;      // 저장 이미지 전용: 가운데 빨간 띠 + 가게 이름
+      R(P+6,y-1,CP_W-12,h+2,'#2a1a10'); R(P+7,y,CP_W-14,h,'#d83a2a'); R(P+7,y,CP_W-14,2,'#ff7a5a'); R(P+7,y+h-3,CP_W-14,3,'#8a1c1c');
+      text(nm,cx+1,y+6,'#2a1a10',2,'c'); text(nm,cx,y+5,'#ffe27a',2,'c'); }
+  } finally { ctx=saved; }
+  const S=4, out=document.createElement('canvas'); out.width=off.width*S; out.height=off.height*S;
+  const o=out.getContext('2d'); o.imageSmoothingEnabled=false; o.drawImage(off,0,0,out.width,out.height); return out;
+}
+function cpPrepFile(){      // 번호가 나오면 미리 파일을 만들어 둠 (터치 직후 바로 저장/공유하려고)
+  if(cpPrep||rcpState!=='ok'||cpFileNo===rcpNo) return;
+  cpPrep=true; const no=rcpNo;
+  try{ const c=makeCouponCanvas(); if(!c){ cpPrep=false; return; } c.toBlob(b=>{ if(b&&no===rcpNo){ cpFile=new File([b],'craft-peepee-coupon-'+cpnFmt(no)+'.png',{type:'image/png'}); cpFileNo=no; } cpPrep=false; },'image/png'); }catch(e){ cpPrep=false; }
+}
+function cpToast(m){ cpMsg=m; cpMsgT=performance.now(); }
+async function cpSave(){
+  if(rcpState!=='ok'||!rcpNo){ cpToast('WAIT..'); return; }
+  try{
+    let f=(cpFile&&cpFileNo===rcpNo)?cpFile:null;
+    if(!f){ const c=makeCouponCanvas(), b=await new Promise(r=>c.toBlob(r,'image/png')); f=new File([b],'craft-peepee-coupon-'+cpnFmt(rcpNo)+'.png',{type:'image/png'}); cpFile=f; cpFileNo=rcpNo; }
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      try{ await navigator.share({files:[f],title:SHOP.en+' '+cpnFmt(rcpNo)}); cpToast('SAVED!'); return; }catch(e){ if(e&&e.name==='AbortError') return; }
+    }
+    const url=URL.createObjectURL(f), a=document.createElement('a'); a.href=url; a.download=f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000); cpToast('SAVED!');
+  }catch(e){ cpToast('FAILED'); }
+}
 function cpDismiss(){ cp.on=false; cp.closed=true; }
 function drawCoupon(){
   if(!cp.on) return;
   if(!cpBase&&!cpMake()) return;
+  cpPrepFile();
   if(rk.mode==='board') return;      // 랭킹 목록(TOP10)을 볼 땐 쿠폰을 잠시 숨김 (닫으면 다시 나타남)
-  const bottom=!!rk.mode, ty=bottom?H-CP_H/2-6:H/2;
+  const bottom=!!rk.mode, ty=bottom?H-CP_H/2-36:H/2-14;
   if(!cp.y) cp.y=ty; cp.y+=(ty-cp.y)*0.2; if(Math.abs(ty-cp.y)<0.3) cp.y=ty;
   const dimT=bottom?0:0.62; cp.dim+=(dimT-cp.dim)*0.2;
   const tt=cp.t;
@@ -2309,8 +2350,7 @@ function drawCoupon(){
   const ok=rcpState==='ok', lb=ok?cpnFmt(rcpNo):'CRP-----';
   ctx.save(); ctx.translate(Math.round(W/2),Math.round(cp.y)); ctx.scale(sc,sc); ctx.imageSmoothingEnabled=false;
   ctx.drawImage(cpBase,-(CP_W>>1),-(CP_H>>1));
-  { const ny=-(CP_H>>1)+CP_PY+36; text(lb,1,ny+1,'#e8c46a',2,'c'); text(lb,0,ny,ok?'#2a1a10':'#9a7a3a',2,'c'); }
-  { const my=-(CP_H>>1)+CP_PY+57, nt='테이블당 쿠폰 1개'; korText(nt,1,my+1,'#e8c46a',11,'c'); korText(nt,0,my,'#7a4a10',11,'c'); }      // 사용 안내 문구
+  cpTexts(0,-(CP_H>>1),lb,ok);
   { const cr=cpClose(), lx=cr.x-W/2, ly=cr.y-cp.y;      // 닫기 X
     R(lx-1,ly-1,18,18,'#2a1a10'); R(lx,ly,16,16,'#d83a2a'); R(lx,ly,16,2,'#ff7a5a');
     for(let k=0;k<8;k++){ R(lx+4+k,ly+4+k,2,2,'#fff'); R(lx+11-k,ly+4+k,2,2,'#fff'); } }
@@ -2319,6 +2359,12 @@ function drawCoupon(){
       const sx=-(CP_W>>1)+8+((k*53)%(CP_W-16)), sy=-(CP_H>>1)+8+((k*37)%(CP_H-16)), c2=(k%2)?'#fff':'#ffd23f', r2=ph<0.28?1:2;
       R(sx,sy,1,1,c2); R(sx-r2,sy,2*r2+1,1,c2); R(sx,sy-r2,1,2*r2+1,c2); } }
   ctx.restore();
+  if(tt>0.5){      // 쿠폰 저장 버튼 (쿠폰 아래)
+    const b=cpSaveBtn(), msg=(performance.now()-cpMsgT<1500)?cpMsg:'', bad=msg==='FAILED'||msg==='WAIT..', dn=msg==='SAVED!';
+    ctx.globalAlpha=Math.min(1,(tt-0.5)/0.2);
+    R(b.x-1,b.y-1,b.w+2,b.h+2,'#000'); R(b.x,b.y,b.w,b.h,dn?'#1fae52':(bad?'#8a1c1c':'#e8b830')); R(b.x,b.y,b.w,2,dn?'#7dff9f':(bad?'#d83a2a':'#ffe27a')); R(b.x,b.y+b.h-3,b.w,3,dn?'#0f7a34':(bad?'#5a1010':'#b08410'));
+    text(msg||'SAVE',b.x+(b.w>>1),b.y+4,(dn||bad)?'#ffffff':'#3a2200',2,'c');
+    ctx.globalAlpha=1; }
   if(tt<4.8){      // 색종이
     for(const f of cp.conf){ const ft=tt-f.d; if(ft<0) continue; const y=-6+f.vy*ft, x=f.x+Math.sin(ft*3+f.ph)*f.sw; if(y>H+4) continue; R(Math.round(x),Math.round(y),f.w,f.h,f.c); } }
   if(tt<0.22){ ctx.globalAlpha=(0.55-tt*2.5); R(0,0,W,H,'#fff6c8'); ctx.globalAlpha=1; }      // 번쩍
@@ -2455,7 +2501,8 @@ function rkRects(){
   if(rk.mode==='reg'){ const x=14,y=Math.round(H*0.09),w=W-28;
     return {panel:{x,y,w,h:176},name:{x:x+12,y:y+84,w:w-24,h:20},ok:{x:x+12,y:y+116,w:((w-24-6)>>1),h:20},skip:{x:x+12+((w-24-6)>>1)+6,y:y+116,w:((w-24-6)>>1),h:20}}; }
   const x=8,y=Math.round(H*0.06),w=W-16;
-  return {panel:{x,y,w,h:312},close:(state==='over'||state==='clear')?{x:(W>>1)-60,y:y+284,w:120,h:20}:{x:(W>>1)-40,y:y+284,w:80,h:20}};
+  if(state==='over'||state==='clear') return {panel:{x,y,w,h:286},close:{x:x+w-22,y:y+6,w:16,h:16}};      // 영수증에서 연 랭킹창: 오른쪽 위 X로 닫기
+  return {panel:{x,y,w,h:312},close:{x:(W>>1)-40,y:y+284,w:80,h:20}};
 }
 function rkTap(p){
   const r=rkRects();
@@ -2524,7 +2571,10 @@ function drawRank(){
     const st=rk.state==='loading'?'불러오는 중...':(rk.state==='err'?'서버에 연결할 수 없어요 ['+(rk.errMsg||'?')+']':(rk.list.length?'':'아직 기록이 없어요!'));
     if(st) korText(st,W/2,P.y+268,rk.state==='err'?'#ff6a5a':'#9a9aa6',11,'c');
     else if(!FB_URL) korText('이 기기 안의 기록',W/2,P.y+268,'#6a6a76',11,'c');
-    rkBtn(r.close,(state==='over'||state==='clear')?'영수증':'CLOSE',true,1);      // 게임 종료 후에는 영수증으로 돌아가는 버튼
+    if(state==='over'||state==='clear'){ const c=r.close;      // 닫기 X (쿠폰 X와 같은 모양)
+      R(c.x-1,c.y-1,c.w+2,c.h+2,'#2a1a10'); R(c.x,c.y,c.w,c.h,'#d83a2a'); R(c.x,c.y,c.w,2,'#ff7a5a');
+      for(let k=0;k<8;k++){ R(c.x+4+k,c.y+4+k,2,2,'#fff'); R(c.x+11-k,c.y+4+k,2,2,'#fff'); } }
+    else rkBtn(r.close,'CLOSE',true,1);
   }
 }
 /* ---------------- 영수증 엔딩 (게임오버 / 클리어 공통) ---------------- */
@@ -2603,18 +2653,23 @@ function drawReceipt(opt){
   if(EXP) return {bottom:PY+ph};
   const by=Math.min(H-54,PY+ph+8);
   if(overT>1.1){
-    recBtns={retry:{x:W/2-80,y:by,w:98,h:21},rank:{x:W/2+22,y:by,w:58,h:21},ig:{x:W/2-80,y:by+25,w:160,h:21}};
+    recBtns={retry:{x:W/2-80,y:by,w:78,h:21},rank:{x:W/2+2,y:by,w:78,h:21},book:{x:W/2-80,y:by+25,w:78,h:21},ig:{x:W/2+2,y:by+25,w:78,h:21}};
     { const r=recBtns.retry, bl=Math.floor(t*2)%2;
       R(r.x-1,r.y-1,r.w+2,r.h+2,'#000'); R(r.x,r.y,r.w,r.h,'#d83a2a'); R(r.x,r.y,r.w,2,'#ff7a5a'); R(r.x,r.y+r.h-3,r.w,3,'#8a1c1c');
       text('RETRY',r.x+(r.w>>1),r.y+4,bl?'#ffffff':'#ffe27a',2,'c');
       const q=recBtns.rank; R(q.x-1,q.y-1,q.w+2,q.h+2,'#000'); R(q.x,q.y,q.w,q.h,'#e8b830'); R(q.x,q.y,q.w,2,'#ffe27a'); R(q.x,q.y+q.h-3,q.w,3,'#b08410'); text('RANK',q.x+(q.w>>1),q.y+4,'#3a2200',2,'c'); }
-    { const g=recBtns.ig, cs=['#833ab4','#b5307f','#e1306c','#fd5949','#fcaf45'];      // 인스타그램 그라데이션 버튼
+    { const b=recBtns.book, K='#0a2a14', W2='#ffffff';      // 예약 버튼 (달력 아이콘 + 글자)
+      R(b.x-1,b.y-1,b.w+2,b.h+2,'#000'); R(b.x,b.y,b.w,b.h,'#1fae52'); R(b.x,b.y,b.w,2,'#7dff9f'); R(b.x,b.y+b.h-3,b.w,3,'#0f7a34');
+      const sx=b.x+((b.w-(12+4+26))>>1), y=b.y+5;
+      R(sx,y+1,12,11,K); R(sx+1,y+2,10,9,W2); R(sx+1,y+2,10,3,'#d83a2a'); R(sx+3,y,2,3,K); R(sx+8,y,2,3,K); for(let a=0;a<3;a++)for(let c=0;c<2;c++) R(sx+2+a*3,y+6+c*3,2,2,'#1fae52');
+      const lx=sx+12+4+13; korText('예약',lx+1,b.y+4,K,13,'c'); korText('예약',lx,b.y+3,W2,13,'c'); }
+    { const g=recBtns.ig, cs=['#833ab4','#b5307f','#e1306c','#fd5949','#fcaf45'], W2='#ffffff';      // 인스타그램 버튼 (그라데이션 + 카메라 아이콘)
       R(g.x-1,g.y-1,g.w+2,g.h+2,'#000');
-      for(let x=0;x<g.w;x+=4){ const c=cs[Math.min(cs.length-1,Math.floor(x/g.w*cs.length))]; R(g.x+x,g.y,Math.min(4,g.w-x),g.h,c); }
+      for(let x=0;x<g.w;x+=3){ const c=cs[Math.min(cs.length-1,Math.floor(x/g.w*cs.length))]; R(g.x+x,g.y,Math.min(3,g.w-x),g.h,c); }
       R(g.x,g.y,g.w,2,'rgba(255,255,255,0.35)'); R(g.x,g.y+g.h-3,g.w,3,'rgba(0,0,0,0.3)');
-      const ix=g.x+12, iy=g.y+5, W2='#ffffff';      // 카메라 아이콘
+      const ix=g.x+5, iy=g.y+5;
       R(ix+1,iy,9,1,W2); R(ix+1,iy+10,9,1,W2); R(ix,iy+1,1,9,W2); R(ix+10,iy+1,1,9,W2); R(ix+4,iy+3,3,1,W2); R(ix+3,iy+4,1,3,W2); R(ix+7,iy+4,1,3,W2); R(ix+4,iy+7,3,1,W2); R(ix+8,iy+2,1,1,W2);
-      textO('INSTAGRAM',g.x+(g.w>>1)+8,g.y+4,'#ffffff','#5a1040',2,'c'); }
+      textO('INSTA',g.x+(g.w>>1)+8,g.y+4,'#ffffff','#5a1040',1.6,'c'); }
   }
   if(toastT>0){ const w=tw(toastMsg,1)+14; R(((W-w)>>1)-1,0,w+2,16,'#000'); R((W-w)>>1,1,w,14,'#2a1708'); text(toastMsg,W>>1,5,'#ffe27a',1,'c'); }
 }
